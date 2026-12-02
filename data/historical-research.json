@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "status": "exploratory_historical_test_not_live_approved",
+  "research_date": "2026-12-02",
+  "metrics": {
+    "start": "2022-01-28",
+    "end": "2026-12-01",
+    "sessions": 1239,
+    "accuracy": 0.7078825347758887,
+    "coverage": 0.5221953188054883,
+    "quiet_recall": 0.6414565826330533,
+    "high_impact_recall": 0,
+    "counts": {
+      "quiet": {
+        "correct": 458,
+        "total": 714
+      },
+      "high_impact": {
+        "correct": 0,
+        "total": 260
+      },
+      "accuracy": {
+        "correct": 458,
+        "total": 647
+      },
+      "coverage": {
+        "correct": 647,
+        "total": 1239
+      }
+    },
+    "calibration": [
+      {
+        "day_type": "quiet",
+        "band": "60–70%",
+        "n": 304,
+        "correct": 207,
+        "observed": 0.680921052631579,
+        "mean_probability": 0.6513448664274828,
+        "interval": [
+          0.6285714285714286,
+          0.7340024834437086
+        ]
+      },
+      {
+        "day_type": "quiet",
+        "band": "70–80%",
+        "n": 261,
+        "correct": 184,
+        "observed": 0.7049808429118773,
+        "mean_probability": 0.7464919718130163,
+        "interval": [
+          0.640692273827867,
+          0.7636570247933885
+        ]
+      },
+      {
+        "day_type": "quiet",
+        "band": "80–90%",
+        "n": 76,
+        "correct": 63,
+        "observed": 0.8289473684210527,
+        "mean_probability": 0.8282409100676945,
+        "interval": [
+          0.722204641350211,
+          0.9210655314757482
+        ]
+      },
+      {
+        "day_type": "quiet",
+        "band": "90–100%",
+        "n": 6,
+        "correct": 4,
+        "observed": 0.6666666666666666,
+        "mean_probability": 0.9182464767219928,
+        "interval": [
+          0.375,
+          1
+        ]
+      }
+    ]
+  }
+}
