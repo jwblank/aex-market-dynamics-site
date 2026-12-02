@@ -10,8 +10,22 @@ addEventListener("hashchange",route);route();
 function cells(tbody,values){const row=document.createElement("tr");for(const value of values){const td=document.createElement("td");td.textContent=value??"—";row.append(td)}tbody.append(row)}
 function empty(tbody,message,n){tbody.replaceChildren();const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=n;td.className="empty";td.textContent=message;row.append(td);tbody.append(row)}
 let payload={daily:null,evaluations:{},history:[]};
-let exploratory=null;
-function renderDaily(){$("day-date").textContent=today()+" · Amsterdam";const d=payload.daily;if(!d)return;if(d.date!==today()){$("signal-title").textContent="No current forecast";$("signal-text").textContent="The latest published result is for a different session. See the Track Record for past forecasts.";return}if(!["quiet","high_impact","no_signal"].includes(d.signal)){$("signal-title").textContent="Forecast unavailable";$("signal-text").textContent="No validated forecast is available for this session.";return}const timestamp=Date.parse(d.published_at);if(!Number.isFinite(timestamp)||new Date(timestamp)>new Date())return;const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Amsterdam",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(timestamp));if(local.slice(0,10)!==d.date||local.slice(11,16)>="09:00")return;$("published").textContent="Published "+local.slice(11,16)+" Amsterdam time";$("signal-title").textContent=names[d.signal];$("signal-text").textContent=d.signal==="quiet"?"A relatively calm session is more likely than usual.":d.signal==="high_impact"?"A session with wide swings and a large net move is more likely than usual.":"Neither forecast met the evidence requirements today.";if(d.signal!=="no_signal"&&typeof d.probability==="number"&&d.probability>=0&&d.probability<=1){$("status-icon").textContent=d.signal==="quiet"?"≈":"↗↘";$("status-icon").classList.add(d.signal);$("probability-wrap").hidden=false;$("probability").textContent=pct(d.probability);$("meter-fill").style.width=(100*d.probability)+"%";const q=document.querySelector('[data-kind="'+d.signal+'"]');q.classList.add("active");q.querySelector(".marker").textContent="TODAY'S SIGNAL"}}
+let exploratory=null,historicalRows=[],page=0;
+function renderDaily(){$("day-date").textContent=today()+" · Amsterdam";const d=payload.daily;if(!d){renderHistoricalOutlook();return;}if(d.date!==today()){$("signal-title").textContent="No current forecast";$("signal-text").textContent="The latest published result is for a different session. See the Track Record for past forecasts.";renderHistoricalOutlook();return}if(!["quiet","high_impact","no_signal"].includes(d.signal)){$("signal-title").textContent="Forecast unavailable";$("signal-text").textContent="No validated forecast is available for this session.";return}const timestamp=Date.parse(d.published_at);if(!Number.isFinite(timestamp)||new Date(timestamp)>new Date())return;const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Amsterdam",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(timestamp));if(local.slice(0,10)!==d.date||local.slice(11,16)>="09:00")return;$("published").textContent="Published "+local.slice(11,16)+" Amsterdam time";$("signal-title").textContent=names[d.signal];$("signal-text").textContent=d.signal==="quiet"?"A relatively calm session is more likely than usual.":d.signal==="high_impact"?"A session with wide swings and a large net move is more likely than usual.":"Neither forecast met the evidence requirements today.";if(d.signal!=="no_signal"&&typeof d.probability==="number"&&d.probability>=0&&d.probability<=1){$("status-icon").textContent=d.signal==="quiet"?"≈":"↗↘";$("status-icon").classList.add(d.signal);$("probability-wrap").hidden=false;$("probability").textContent=pct(d.probability);$("meter-fill").style.width=(100*d.probability)+"%";const q=document.querySelector('[data-kind="'+d.signal+'"]');q.classList.add("active");q.querySelector(".marker").textContent="TODAY'S SIGNAL"}}
+function renderHistoricalOutlook(){
+ const r=historicalRows.at(-1);if(!r)return;
+ $("outlook-label").textContent="LATEST HISTORICAL OUTLOOK";
+ $("day-date").textContent=dateStr(r.date)+" · Historical test";
+ $("signal-title").textContent=names[r.signal]||"Unavailable";
+ $("signal-text").textContent="This is a past model test, not a forecast for today. Live publication has not started.";
+ $("published").textContent="Historical test · not published before that session";
+ if(["quiet","high_impact"].includes(r.signal)&&typeof r.probability==="number"){
+  $("status-icon").textContent=r.signal==="quiet"?"≈":"↗↘";$("status-icon").classList.add(r.signal);
+  $("probability-wrap").hidden=false;$("probability").textContent=pct(r.probability);$("meter-fill").style.width=(r.probability*100)+"%";
+  const q=document.querySelector('[data-kind="'+r.signal+'"]');q.classList.add("active");q.querySelector(".marker").textContent="HISTORICAL SIGNAL";
+ }
+ const result=$("historical-outcome");result.hidden=false;result.textContent="Actual day: "+(names[r.actual]||"—")+(["quiet","high_impact"].includes(r.signal)?(r.signal===r.actual?" · Correct":" · Incorrect"):" · No prediction scored");
+}
 function countLabel(pair, suffix){return pair&&Number.isInteger(pair.correct)&&Number.isInteger(pair.total)?pair.correct.toLocaleString("en-GB")+" / "+pair.total.toLocaleString("en-GB")+" "+suffix:suffix;}
 function deriveLive(e){if(!e)return null;const rows=payload.history.filter(r=>r.actual!=null);if(!rows.length)return e;const signaled=rows.filter(r=>["quiet","high_impact"].includes(r.signal));const detected=k=>({correct:rows.filter(r=>r.actual===k&&r.signal===k).length,total:rows.filter(r=>r.actual===k).length});const q=detected("quiet"),h=detected("high_impact");return {...e,quiet_recall:q.total?q.correct/q.total:null,counts:{quiet:q,high_impact:h,accuracy:{correct:signaled.filter(r=>r.signal===r.actual).length,total:signaled.length},coverage:{correct:signaled.length,total:rows.length}}};}
 function renderTrack(){
@@ -31,13 +45,31 @@ function renderFreshness(){
  const d=payload.daily;
  $("live-freshness").textContent=d?.date?"Latest live forecast: "+dateStr(d.date)+(d.date===today()?"":" · not current"):"Live forecast: not yet available";
 }
-function renderHistory(){const body=$("history");body.replaceChildren();if(!payload.history?.length){empty(body,"No live forecasts recorded.",5);return}for(const r of [...payload.history].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30)){cells(body,[dateStr(r.date),names[r.signal],pct(r.probability),names[r.actual],r.actual==null?"Pending":!["quiet","high_impact"].includes(r.signal)?"Not scored":r.signal===r.actual?"Correct":"Incorrect"])}}
-$("dataset").addEventListener("change",renderTrack);
+function renderHistory(){
+ const body=$("history"),type=$("dataset").value,historical=type!=="live";
+ let rows=historical?historicalRows:payload.history||[];
+ // The archive belongs to the preliminary test, not a later approved model.
+ if(type==="test")rows=[];
+ $("history-title").textContent=historical?"Historical session archive":"Live forecast history";
+ $("history-description").textContent=historical?"Retrospective test · not live predictions":"Time-stamped pre-open forecasts";
+ const filter=$("history-filter").value;
+ rows=rows.filter(r=>filter==="all"||(filter==="signals"?["quiet","high_impact"].includes(r.signal):r.signal===filter)).slice().sort((a,b)=>b.date.localeCompare(a.date));
+ const pages=Math.max(1,Math.ceil(rows.length/25));page=Math.min(Math.max(0,page),pages-1);
+ $("prev-page").disabled=page===0;$("next-page").disabled=page>=pages-1;
+ $("page-info").textContent=rows.length?(page*25+1)+"–"+Math.min((page+1)*25,rows.length)+" of "+rows.length.toLocaleString("en-GB"):"0 sessions";
+ body.replaceChildren();if(!rows.length){empty(body,historical?"No session-level results for this dataset.":"No live forecasts recorded.",5);return}
+ for(const r of rows.slice(page*25,(page+1)*25)){cells(body,[dateStr(r.date),names[r.signal],pct(r.probability),names[r.actual],r.actual==null?"Pending":!["quiet","high_impact"].includes(r.signal)?"Not scored":r.signal===r.actual?"Correct":"Incorrect"])}
+}
+$("dataset").addEventListener("change",()=>{page=0;renderTrack();renderHistory()});
+$("history-filter").addEventListener("change",()=>{page=0;renderHistory()});
+$("prev-page").addEventListener("click",()=>{page--;renderHistory()});
+$("next-page").addEventListener("click",()=>{page++;renderHistory()});
 async function getJSON(path){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error("Unavailable");return r.json();}
-async function load(){const [live,study]=await Promise.allSettled([getJSON("data/results.json"),getJSON("data/historical-research.json")]);
+async function load(){const [live,study,archive]=await Promise.allSettled([getJSON("data/results.json"),getJSON("data/historical-research.json"),getJSON("data/historical-sessions.json")]);
  if(live.status==="fulfilled"&&live.value.schema_version===1)payload=live.value;
  else{$("signal-title").textContent="No current forecast";$("signal-text").textContent="Live results could not be loaded. No forecast is implied.";}
  if(study.status==="fulfilled"&&study.value.schema_version===1)exploratory=study.value;
+ if(archive.status==="fulfilled"&&archive.value.schema_version===1&&Array.isArray(archive.value.history))historicalRows=archive.value.history.slice().sort((a,b)=>a.date.localeCompare(b.date));
  if(payload.evaluations?.test){$("dataset").querySelector('[value="test"]').hidden=false;$("dataset").value="test";}
  else $("dataset").value=exploratory?"exploratory":"live";
  renderDaily();renderFreshness();renderTrack();renderHistory();
