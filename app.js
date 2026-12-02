@@ -11,7 +11,33 @@ function cells(tbody,values){const row=document.createElement("tr");for(const va
 function empty(tbody,message,n){tbody.replaceChildren();const row=document.createElement("tr"),td=document.createElement("td");td.colSpan=n;td.className="empty";td.textContent=message;row.append(td);tbody.append(row)}
 let payload={daily:null,evaluations:{},history:[]};
 let exploratory=null,historicalRows=[],page=0;
-function renderDaily(){$("day-date").textContent=today()+" · Amsterdam";const d=payload.daily;if(!d){renderHistoricalOutlook();return;}if(d.date!==today()){$("signal-title").textContent="No current forecast";$("signal-text").textContent="The latest published result is for a different session. See the Track Record for past forecasts.";renderHistoricalOutlook();return}if(!["quiet","high_impact","no_signal"].includes(d.signal)){$("signal-title").textContent="Forecast unavailable";$("signal-text").textContent="No validated forecast is available for this session.";return}const timestamp=Date.parse(d.published_at);if(!Number.isFinite(timestamp)||new Date(timestamp)>new Date())return;const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Amsterdam",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(timestamp));if(local.slice(0,10)!==d.date||local.slice(11,16)>="09:00")return;$("published").textContent="Experimental · Published "+local.slice(11,16)+" Amsterdam time";$("signal-title").textContent=names[d.signal];$("signal-text").textContent=d.signal==="quiet"?"A relatively calm session is more likely than usual.":d.signal==="high_impact"?"A session with wide swings and a large net move is more likely than usual.":"Neither forecast met the evidence requirements today.";if(d.signal!=="no_signal"&&typeof d.probability==="number"&&d.probability>=0&&d.probability<=1){$("status-icon").textContent=d.signal==="quiet"?"≈":"↗↘";$("status-icon").classList.add(d.signal);$("probability-wrap").hidden=false;$("probability").textContent=pct(d.probability);$("meter-fill").style.width=(100*d.probability)+"%";const q=document.querySelector('[data-kind="'+d.signal+'"]');q.classList.add("active");q.querySelector(".marker").textContent="TODAY'S SIGNAL"}}
+// Match the exact, unrounded forecast to its fixed historical calibration band.
+function matchingBand(rows,kind,p){
+ if(!Number.isFinite(p)||p<0||p>1)return null;
+ return (rows||[]).find(r=>{
+  if(r.day_type!==kind)return false;
+  const m=String(r.band).match(/^(\d+)%?\s*[–-]\s*(\d+)%/);
+  if(!m)return false;
+  const lo=Number(m[1])/100,hi=Number(m[2])/100;
+  return p>=lo&&(p<hi||(hi===1&&p===1));
+ })||null;
+}
+function renderEvidence(kind,p){
+ const panel=$("forecast-evidence");panel.hidden=false;
+ const e=exploratory?.metrics;
+ const row=matchingBand(e?.calibration,kind,p);
+ const valid=row&&Number.isInteger(row.n)&&row.n>0&&Number.isInteger(row.correct)&&row.correct>=0&&row.correct<=row.n&&Number.isFinite(row.mean_probability);
+ $("evidence-stats").hidden=!valid;
+ $("evidence-band").textContent=valid?names[kind]+" · "+row.band.replace(" (excl.)","")+" probability band":names[kind]+" · Comparable historical signals";
+ $("evidence-predicted").textContent=valid?pct(row.mean_probability):"—";
+ $("evidence-observed").textContent=valid?pct(row.correct/row.n):"—";
+ $("evidence-count").textContent=valid?row.correct.toLocaleString("en-GB")+" correct predictions out of "+row.n.toLocaleString("en-GB")+" historical signals.":"No historical results available for this probability band.";
+ $("evidence-interval").textContent=valid&&Array.isArray(row.interval)&&row.interval.length===2?"95% uncertainty interval: "+pct(row.interval[0])+" – "+pct(row.interval[1]):"";
+ const total=e?.sessions,n=e?.counts?.[kind]?.total;
+ $("evidence-frequency").textContent=Number.isInteger(total)&&total>0&&Number.isInteger(n)?"Historical frequency: "+pct(n/total)+" ("+n.toLocaleString("en-GB")+" of "+total.toLocaleString("en-GB")+" days).":"";
+ $("evidence-warning").textContent=valid?(row.n<30?"Small sample: reliability is uncertain. ":"")+"Historical test, not a guarantee of live performance.":"Historical evidence is insufficient; no reliability estimate is implied.";
+}
+function renderDaily(){$("day-date").textContent=today()+" · Amsterdam";const d=payload.daily;if(!d){renderHistoricalOutlook();return;}if(d.date!==today()){$("signal-title").textContent="No current forecast";$("signal-text").textContent="The latest published result is for a different session. See the Track Record for past forecasts.";renderHistoricalOutlook();return}if(!["quiet","high_impact","no_signal"].includes(d.signal)){$("signal-title").textContent="Forecast unavailable";$("signal-text").textContent="No validated forecast is available for this session.";return}const timestamp=Date.parse(d.published_at);if(!Number.isFinite(timestamp)||new Date(timestamp)>new Date())return;const local=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Amsterdam",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(timestamp));if(local.slice(0,10)!==d.date||local.slice(11,16)>="09:00")return;$("published").textContent="Experimental · Published "+local.slice(11,16)+" Amsterdam time";$("signal-title").textContent=names[d.signal];$("signal-text").textContent=d.signal==="quiet"?"A relatively calm session is more likely than usual.":d.signal==="high_impact"?"A session with wide swings and a large net move is more likely than usual.":"Neither forecast met the evidence requirements today.";if(d.signal!=="no_signal"&&typeof d.probability==="number"&&d.probability>=0&&d.probability<=1){$("status-icon").textContent=d.signal==="quiet"?"≈":"↗↘";$("status-icon").classList.add(d.signal);$("probability-wrap").hidden=false;$("probability").textContent=pct(d.probability);$("meter-fill").style.width=(100*d.probability)+"%";renderEvidence(d.signal,d.probability);const q=document.querySelector('[data-kind="'+d.signal+'"]');q.classList.add("active");q.querySelector(".marker").textContent="TODAY'S SIGNAL"}}
 function renderHistoricalOutlook(){
  const r=historicalRows.at(-1);if(!r)return;
  $("outlook-label").textContent="LATEST HISTORICAL OUTLOOK";
@@ -21,7 +47,7 @@ function renderHistoricalOutlook(){
  $("published").textContent="Historical test · not published before that session";
  if(["quiet","high_impact"].includes(r.signal)&&typeof r.probability==="number"){
   $("status-icon").textContent=r.signal==="quiet"?"≈":"↗↘";$("status-icon").classList.add(r.signal);
-  $("probability-wrap").hidden=false;$("probability").textContent=pct(r.probability);$("meter-fill").style.width=(r.probability*100)+"%";
+  $("probability-wrap").hidden=false;$("probability").textContent=pct(r.probability);$("meter-fill").style.width=(r.probability*100)+"%";renderEvidence(r.signal,r.probability);
   const q=document.querySelector('[data-kind="'+r.signal+'"]');q.classList.add("active");q.querySelector(".marker").textContent="HISTORICAL SIGNAL";
  }
  const result=$("historical-outcome");result.hidden=false;result.textContent="Actual day: "+(names[r.actual]||"—")+(["quiet","high_impact"].includes(r.signal)?(r.signal===r.actual?" · Correct":" · Incorrect"):" · No prediction scored");
