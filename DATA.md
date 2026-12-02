@@ -1,0 +1,3 @@
+# Public results contract (v1)
+
+Only data/results.json is updated by the private publisher. It contains schema_version, daily (date, signal, probability, published_at), evaluations (test and live separately; date range, session count, accuracy, coverage, high_impact_recall, calibration rows), and history (date, signal, probability, actual). Null means unavailable, never zero. No model inputs, artifacts, source data or parameters are included. Historical tests must be approved and independently reproducible; live forecasts must be recorded before the open. No example figures are presented as actual results.

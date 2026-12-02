@@ -1,3 +1,3 @@
 # AEX Market Dynamics
 
-A selective, pre-market AEX outlook. Public presentation and approved results only. No predictive model code is stored here.
+Public website and approved results only. Enable GitHub Pages from main / root in Settings → Pages. No build dependencies. See DATA.md.
