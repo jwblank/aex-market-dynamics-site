@@ -28,10 +28,29 @@ function renderHistoricalOutlook(){
 }
 function countLabel(pair, suffix){return pair&&Number.isInteger(pair.correct)&&Number.isInteger(pair.total)?pair.correct.toLocaleString("en-GB")+" / "+pair.total.toLocaleString("en-GB")+" "+suffix:suffix;}
 function deriveLive(e){if(!e)return null;const rows=payload.history.filter(r=>r.actual!=null);if(!rows.length)return e;const signaled=rows.filter(r=>["quiet","high_impact"].includes(r.signal));const detected=k=>({correct:rows.filter(r=>r.actual===k&&r.signal===k).length,total:rows.filter(r=>r.actual===k).length});const q=detected("quiet"),h=detected("high_impact");return {...e,quiet_recall:q.total?q.correct/q.total:null,counts:{quiet:q,high_impact:h,accuracy:{correct:signaled.filter(r=>r.signal===r.actual).length,total:signaled.length},coverage:{correct:signaled.length,total:rows.length}}};}
+function renderPerformanceMatrix(type,e){
+ const kinds=["controlled","high_impact","quiet","whipsaw"];
+ const rows=(type==="exploratory"?historicalRows:type==="live"?payload.history||[]:[]).filter(r=>r.actual!=null);
+ const total=rows.length;
+ const complete=total>0&&total===e?.sessions&&rows.every(r=>kinds.includes(r.actual));
+ $("matrix-period").textContent=e?dateStr(e.start)+" to "+dateStr(e.end):"No completed sessions";
+ for(const k of kinds){
+  const n=rows.filter(r=>r.actual===k).length;
+  const hit=rows.filter(r=>r.actual===k&&r.signal===k).length;
+  $("actual-"+k).textContent=complete?n.toLocaleString("en-GB"):"—";
+  $("share-"+k).textContent=complete?pct(n/total):"—";
+  const active=k==="quiet"||(k==="high_impact"&&rows.some(r=>r.signal===k));
+  $("detect-"+k).textContent=k==="controlled"||k==="whipsaw"?"Not forecast":!active?"Under research · no active model":!complete||!n?"Detection rate: —":"Detected "+hit.toLocaleString("en-GB")+" / "+n.toLocaleString("en-GB")+" · "+pct(hit/n);
+ }
+ $("matrix-total").textContent=complete?"Total: "+total.toLocaleString("en-GB")+" evaluated sessions (100%)":total?"Session archive does not reconcile with evaluation totals. Distribution unavailable.":"No complete session archive available for this dataset.";
+}
 function renderTrack(){
  const type=$("dataset").value,e=type==="exploratory"?exploratory?.metrics:type==="live"?deriveLive(payload.evaluations?.live):payload.evaluations?.test;
- $("accuracy").textContent=pct(e?.accuracy);$("coverage").textContent=pct(e?.coverage);$("quiet-recall").textContent=pct(e?.quiet_recall);$("recall").textContent=pct(e?.high_impact_recall);
- $("quiet-count").textContent=countLabel(e?.counts?.quiet,"actual quiet days");$("impact-count").textContent=countLabel(e?.counts?.high_impact,"actual high-impact days");$("accuracy-count").textContent=countLabel(e?.counts?.accuracy,"issued signals");$("coverage-count").textContent=countLabel(e?.counts?.coverage,"sessions");
+ renderPerformanceMatrix(type,e);
+ $("accuracy").textContent=pct(e?.accuracy);$("coverage").textContent=pct(e?.coverage);
+ $("accuracy-count").textContent=countLabel(e?.counts?.accuracy,"issued signals");$("coverage-count").textContent=countLabel(e?.counts?.coverage,"sessions");
+ $("session-count").textContent=Number.isInteger(e?.sessions)?e.sessions.toLocaleString("en-GB"):"—";
+ $("session-period").textContent=e?dateStr(e.start)+" to "+dateStr(e.end):"No completed sessions";
  $("eval-period").textContent=e?dateStr(e.start)+" to "+dateStr(e.end)+" · "+e.sessions.toLocaleString("en-GB")+" completed sessions":"No results available for this dataset.";
  $("eval-note").textContent=type==="exploratory"&&e?"Preliminary, out-of-sample historical test; not live performance. Quiet day passed the initial gate. High-impact day did not qualify, so no high-impact signals were issued.":type==="live"?"Experimental live results. Only forecasts recorded before the open are included.":type==="test"?"Approved historical test; not live performance.":"";
  const body=$("calibration");body.replaceChildren();
