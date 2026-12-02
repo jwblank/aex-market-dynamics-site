@@ -33,22 +33,26 @@ function renderPerformanceMatrix(type,e){
  const rows=(type==="exploratory"?historicalRows:type==="live"?payload.history||[]:[]).filter(r=>r.actual!=null);
  const total=rows.length;
  const complete=total>0&&total===e?.sessions&&rows.every(r=>kinds.includes(r.actual));
+ const fmt=n=>n.toLocaleString("en-GB");
  $("matrix-period").textContent=e?dateStr(e.start)+" to "+dateStr(e.end):"No completed sessions";
  for(const k of kinds){
   const n=rows.filter(r=>r.actual===k).length;
+  const issued=rows.filter(r=>r.signal===k).length;
   const hit=rows.filter(r=>r.actual===k&&r.signal===k).length;
-  $("actual-"+k).textContent=complete?n.toLocaleString("en-GB"):"—";
-  $("share-"+k).textContent=complete?pct(n/total):"—";
-  const active=k==="quiet"||(k==="high_impact"&&rows.some(r=>r.signal===k));
-  $("detect-"+k).textContent=k==="controlled"||k==="whipsaw"?"Not forecast":!active?"Under research · no active model":!complete||!n?"Detection rate: —":"Detected "+hit.toLocaleString("en-GB")+" / "+n.toLocaleString("en-GB")+" · "+pct(hit/n);
+  const active=k==="quiet"||issued>0;
+  $("reliability-"+k).textContent=complete&&issued?pct(hit/issued):"—";
+  $("status-"+k).textContent=complete&&issued?"Signal reliability":!active?(k==="high_impact"?"Under research":"Not forecast"):"No scored signals";
+  $("signals-"+k).textContent="Signals issued: "+(complete?fmt(issued)+" ("+pct(issued/total)+")":"—");
+  $("correct-"+k).textContent="Correct predictions: "+(complete&&issued?fmt(hit)+" of "+fmt(issued):"—");
+  $("frequency-"+k).textContent=(type==="live"?"Observed frequency: ":"Historical frequency: ")+(complete?pct(n/total)+" ("+fmt(n)+" days)":"—");
  }
- $("matrix-total").textContent=complete?"Total: "+total.toLocaleString("en-GB")+" evaluated sessions (100%)":total?"Session archive does not reconcile with evaluation totals. Distribution unavailable.":"No complete session archive available for this dataset.";
+ $("matrix-total").textContent=complete?"Total: "+fmt(total)+" evaluated sessions (100%)":total?"Session archive does not reconcile with evaluation totals. Distribution unavailable.":"No complete session archive available for this dataset.";
 }
 function renderTrack(){
  const type=$("dataset").value,e=type==="exploratory"?exploratory?.metrics:type==="live"?deriveLive(payload.evaluations?.live):payload.evaluations?.test;
  renderPerformanceMatrix(type,e);
- $("accuracy").textContent=pct(e?.accuracy);$("coverage").textContent=pct(e?.coverage);
- $("accuracy-count").textContent=countLabel(e?.counts?.accuracy,"issued signals");$("coverage-count").textContent=countLabel(e?.counts?.coverage,"sessions");
+ $("coverage").textContent=pct(e?.coverage);
+ $("coverage-count").textContent=countLabel(e?.counts?.coverage,"sessions");
  $("session-count").textContent=Number.isInteger(e?.sessions)?e.sessions.toLocaleString("en-GB"):"—";
  $("session-period").textContent=e?dateStr(e.start)+" to "+dateStr(e.end):"No completed sessions";
  $("eval-period").textContent=e?dateStr(e.start)+" to "+dateStr(e.end)+" · "+e.sessions.toLocaleString("en-GB")+" completed sessions":"No results available for this dataset.";
