@@ -78,10 +78,12 @@ function renderHistorical(h){
  for(const [label,q] of [["Limited (<1.25%)",s.low],["Large (≥1.25%)",s.high]])row("class-table",[label,count(q.correct)+" / "+count(q.n),pct(q.precision),pct(q.coverage),pct(q.recall),interval(q.ci)]);
  for(const [t,q] of Object.entries(m.thresholds).sort((a,b)=>Number(a[0])-Number(b[0])))row("threshold-table",[pct(Number(t)),pct(q.precision),pct(q.coverage),count(q.correct)+" / "+count(q.n),count(q.high.n)],Number(t)===CUT);
  for(const q of m.probability_bands)row("calibration-table",[Math.round(q.lo*100)+"–"+Math.round((q.lo+.1)*100)+"%",pct(q.mean_p),pct(q.observed),count(q.n)]);
- row("benchmark-table",["Market Pulse ensemble",dec(m.brier),m.auc.toFixed(3)],true);
+ row("benchmark-table",["Market Pulse ensemble",dec(m.brier),m.auc.toFixed(3),"—"],true);
  const labels={combined:"Combined volatility benchmark",VIX:"VIX",HAR:"HAR",ATR14:"ATR (14 days)",GARCH:"GARCH",rolling_frequency:"Rolling historical frequency"};
- for(const [k,v] of Object.entries(h.benchmarks).sort((a,b)=>a[1].brier-b[1].brier))row("benchmark-table",[labels[k]||k,dec(v.brier),v.auc.toFixed(3)]);
- $("benchmark-note").textContent="Brier skill versus the selected combined benchmark: "+pct(h.skill)+". Paired 95% interval for absolute Brier improvement: "+dec(h.gain_ci[0])+" to "+dec(h.gain_ci[1])+". This includes zero, so superiority is not established. The large-range event occurred in "+pct(h.event_rate)+" of available test sessions.";
+ for(const [k,v] of Object.entries(h.benchmarks).sort((a,b)=>a[1].brier-b[1].brier)){const improvement=1-m.brier/v.brier;row("benchmark-table",[labels[k]||k,dec(v.brier),v.auc.toFixed(3),Number.isFinite(improvement)?(improvement>0?"+":"")+pct(improvement):"—"]);}
+ const better=Object.values(h.benchmarks).every(v=>m.brier<v.brier);
+ const includesZero=h.gain_ci[0]<=0&&h.gain_ci[1]>=0;
+ $("benchmark-note").textContent=(better?"Market Pulse outperformed all tested benchmarks on Brier score in historical research. ":"Market Pulse is compared with established benchmarks in historical research. ")+(includesZero?"However, the improvement over the selected combined benchmark is not statistically significant. ":"The paired interval for improvement over the selected combined benchmark excludes zero. ")+"The 95% confidence interval for the absolute Brier score improvement is "+dec(h.gain_ci[0])+" to "+dec(h.gain_ci[1])+". Large-range days occurred in "+pct(h.event_rate)+" of available test sessions.";
 }
 const label=s=>({limited:"Limited range",large:"Large range",no_signal:"No decision",unavailable:"Unavailable"}[s]||"—");
 let history=[],page=0;
