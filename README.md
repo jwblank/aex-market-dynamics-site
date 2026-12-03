@@ -1,4 +1,29 @@
 # AEX Market Pulse
-Public static website. Three tabs: Today, Performance, Methodology. GitHub Pages from main / root. The private core publishes only the versioned derived-results contract at data/pulse.json. No raw prices or model artifacts. No prediction of direction. Historical and prospective performance are separated.
 
-Forecast evidence: immutable-by-policy dated JSON in data/forecasts, GitHub commit timestamp and SHA in the public ledger. Schedule: 07:10, 07:40, 08:10 Amsterdam time; 08:45 strict acceptance deadline; evaluation from 18:30. The website distinguishes no decision, no forecast, awaiting assessment and market closed. The holiday list covers 2026–2028 (XAMS exchange_calendars); refresh it for later years. Accuracy uses the absolute 1.25% range boundary, without tolerance.
+**One market. One day. One score.**
+
+AEX Market Pulse is an independent data science project that translates complex machine learning into a simple daily market outlook. Before the AEX opens, it estimates the probability of an intraday price range of at least 1.25%, regardless of market direction.
+
+[Explore AEX Market Pulse](https://jwblank.github.io/aex-market-dynamics-site/)
+
+## Behind the score
+
+I developed and maintain the forecasting engine privately. It combines regularised logistic regression, random forest and histogram gradient boosting, using probability calibration and time-aware validation.
+
+This public repository contains only the website and published forecast and evaluation data. Model training and daily inference take place in a separate private environment under my control. The model, its implementation and trained artifacts are not included here.
+
+## Evidence before confidence
+
+A daily assessment does not necessarily lead to a forecast. The model issues a decision only when its estimated probability for either outcome reaches 65%.
+
+The website makes the results open to scrutiny through three sections:
+
+- **Today** — the current market outlook and its pre-market registration time.
+- **Performance** — historical research, benchmark comparisons, probability calibration and a separate live track record.
+- **Methodology** — the modelling approach, data sources and evaluation principles.
+
+Forecast records are dated and linked to their original GitHub commits. Historical performance is not presented as proof of future accuracy.
+
+This project explores how rigorous statistical modelling can make uncertain market conditions easier to understand, without hiding the uncertainty.
+
+Personal research experiment. Not investment advice.
