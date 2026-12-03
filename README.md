@@ -2,7 +2,7 @@
 
 **One market. One day. One score.**
 
-AEX Market Pulse is an independent data science project that translates complex machine learning into a simple daily market outlook. Before the AEX opens, it estimates the probability of an intraday price range of at least 1.25%, regardless of market direction.
+AEX Market Pulse is an independent data science project that translates complex machine learning into a simple daily market outlook. Before the AEX opens, it estimates the probability of a Large Range (an intraday price range of at least 1.25% of the opening level) versus a Limited Range (below 1.25%), regardless of market direction.
 
 [Explore AEX Market Pulse](https://jwblank.github.io/aex-market-dynamics-site/)
 
@@ -14,7 +14,7 @@ This public repository contains only the website and published forecast and eval
 
 ## Evidence before confidence
 
-A daily assessment does not necessarily lead to a forecast. The model issues a decision only when its estimated probability for either outcome reaches 65%.
+A daily assessment does not necessarily lead to a forecast. The model issues a decision only when its estimated probability for either Limited Range or Large Range reaches 65%.
 
 The website makes the results open to scrutiny through three sections:
 
