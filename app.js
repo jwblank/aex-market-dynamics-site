@@ -19,7 +19,7 @@ function drawGauge(p,issued){
   seg.append(svgEl("path",{d:"M "+(170+126*Math.cos(a))+" "+(150+126*Math.sin(a))+" A 126 126 0 0 1 "+(170+126*Math.cos(b))+" "+(150+126*Math.sin(b)),stroke:issued?colors[i]:"#dfe5e1","stroke-width":19,fill:"none"}));
   let t=svgEl("text",{x:170+101*Math.cos(Math.PI+(i+.5)*Math.PI/10),y:154+101*Math.sin(Math.PI+(i+.5)*Math.PI/10),class:"tick"});t.textContent=i+1;ticks.append(t)
  }
- $("needle").hidden=!issued;
+ $("needle").toggleAttribute("hidden",!issued);
  if(issued){$("needle").setAttribute("transform","rotate("+(p*180-90)+" 170 150)");$("score").textContent=Math.min(10,Math.floor(p*10)+1);let small=document.createElement("small");small.textContent=" / 10";$("score").append(small);$("score").className="score "+(p>=CUT?"active":"calm");$("gauge").setAttribute("aria-label","Risk score "+Math.min(10,Math.floor(p*10)+1)+" out of 10")}
  else{$("score").textContent="—";$("score").className="score";$("gauge").setAttribute("aria-label","No decisive risk score")}
 }
