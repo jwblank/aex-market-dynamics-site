@@ -61,10 +61,10 @@ function renderToday(d){
  if(!validRow(r)||r.date!==ymd(new Date())||marketClosed(r.date))return;
  let p=r.probability;
  drawGauge(p,r.signal!=="no_signal");
- $("forecast-title").textContent=r.signal==="limited"?"Limited price range expected":r.signal==="large"?"Large price range expected":"No decisive forecast";
+ $("forecast-title").textContent=r.signal==="limited"?"Limited price range expected":r.signal==="large"?"Large price range expected":"No decision today";
  $("forecast-title").className=r.signal==="limited"?"calm":r.signal==="large"?"active":"";
  $("probability").hidden=r.signal==="no_signal";$("probability").textContent=pct(p);
- $("forecast-description").textContent=r.signal==="no_signal"?"Today's data does not provide enough evidence for a reliable forecast.":"Estimated probability of an intraday range of 1.25% or more.";
+ $("forecast-description").textContent=r.signal==="no_signal"?"The model found insufficient evidence to issue a reliable forecast.":"Estimated probability of an intraday range of 1.25% or more.";
  $("published").hidden=false;$("published").textContent="Recorded before market open · "+localTime(new Date(r.published_at))+" · "+niceDate(r.date);
  $("computed").hidden=false;$("computed").textContent="Calculated "+localTime(new Date(r.calculated_at))+" · Model "+VERSION;
  $("proof-link").href=proofUrl(r);$("proof-link").hidden=false;
