@@ -24,25 +24,52 @@ function drawGauge(p,issued){
  else{$("score").textContent="—";$("score").className="score";$("gauge").setAttribute("aria-label","No decisive risk score")}
 }
 drawGauge(null,false);
-$("today-date").textContent=fmt.format(new Date())+" · Amsterdam";
-const validRow=r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&Number.isFinite(r.probability)&&r.probability>=0&&r.probability<=1&&["limited","large","no_signal"].includes(r.signal);
+const CLOSED=new Set(["2026-01-01","2026-04-03","2026-04-06","2026-05-01","2026-12-25","2027-01-01","2027-03-26","2027-03-29","2028-04-14","2028-04-17","2028-05-01","2028-12-25","2028-12-26"]); // XAMS exchange_calendars, 2026–2028.
+function marketClosed(day){let weekday=new Date(day+"T12:00:00Z").getUTCDay();return weekday===0||weekday===6||CLOSED.has(day)}
+function setStatus(now){
+ const day=ymd(now),t=localParts(now);
+ $("today-date").textContent=fmt.format(now)+" · Amsterdam";
+ if(marketClosed(day)){
+  $("forecast-title").textContent="Market closed";
+  $("forecast-description").textContent="There is no scheduled AEX trading session today.";
+ }else if(Number(t.hour)*60+Number(t.minute)<525){
+  $("forecast-title").textContent="Awaiting today's assessment";
+  $("forecast-description").textContent="A forecast may be issued before 08:45 Amsterdam time.";
+ }else{
+  $("forecast-title").textContent="No forecast available today";
+  $("forecast-description").textContent="No pre-market forecast was recorded for today's session.";
+ }
+}
+setStatus(new Date());
+function validRow(r){
+ if(!r||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!Number.isFinite(r.probability)||r.probability<0||r.probability>1||!/^[a-f0-9]{40}$/.test(r.commit_sha))return false;
+ let p=r.probability,expected=p<=1-CUT?"limited":p>=CUT?"large":"no_signal";
+ if(expected!==r.signal)return false;
+ let calculated=new Date(r.calculated_at),recorded=new Date(r.published_at);
+ if(!Number.isFinite(+calculated)||!Number.isFinite(+recorded)||calculated>recorded||recorded>new Date())return false;
+ const beforeCutoff=d=>{let t=localParts(d),m=Number(t.hour)*60+Number(t.minute);return ymd(d)===r.date&&m>=420&&m<525};
+ return beforeCutoff(calculated)&&beforeCutoff(recorded);
+}
+const proofUrl=r=>"https://github.com/jwblank/aex-market-dynamics-site/blob/"+r.commit_sha+"/data/forecasts/"+r.date+".json";
+const localTime=d=>new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Amsterdam",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"}).format(d);
 function renderToday(d){
  const s=d.historical.metrics.thresholds["0.65"];
  $("today-accuracy").textContent=pct(s.precision);$("today-coverage").textContent=pct(s.coverage);
  $("today-evidence").textContent=count(s.correct)+" correct / "+count(s.n)+" decisions · "+count(d.historical.sessions)+" historical sessions. Not a guarantee of live performance.";
+ $("no-decision-rate").textContent="Historically, no decision was issued on around "+Math.round(100*(1-s.coverage))+"% of trading days.";
  let r=d.daily;
- if(!validRow(r)||r.date!==ymd(new Date()))return;
- let date=new Date(r.published_at);if(!Number.isFinite(date.getTime())||date>new Date()||ymd(date)!==r.date)return;
- let t=localParts(date);if(Number(t.hour)>=9)return;
- let p=r.probability;let expected=p<=1-CUT?"limited":p>=CUT?"large":"no_signal";if(expected!==r.signal)return;
+ if(!validRow(r)||r.date!==ymd(new Date())||marketClosed(r.date))return;
+ let p=r.probability;
  drawGauge(p,r.signal!=="no_signal");
  $("forecast-title").textContent=r.signal==="limited"?"Limited price range expected":r.signal==="large"?"Large price range expected":"No decisive forecast";
  $("forecast-title").className=r.signal==="limited"?"calm":r.signal==="large"?"active":"";
- $("probability").hidden=false;$("probability").textContent=pct(p);
- $("forecast-description").textContent="Estimated probability of an intraday range of 1.25% or more."+(r.signal==="no_signal"?" Decision confidence below 65%.":"");
- $("published").textContent="Published "+niceDate(r.date)+" at "+t.hour+":"+t.minute+" Amsterdam time · Experimental";
+ $("probability").hidden=r.signal==="no_signal";$("probability").textContent=pct(p);
+ $("forecast-description").textContent=r.signal==="no_signal"?"Today's data does not provide enough evidence for a reliable forecast.":"Estimated probability of an intraday range of 1.25% or more.";
+ $("published").hidden=false;$("published").textContent="Recorded before market open · "+localTime(new Date(r.published_at))+" · "+niceDate(r.date);
+ $("computed").hidden=false;$("computed").textContent="Calculated "+localTime(new Date(r.calculated_at))+" · Model "+VERSION;
+ $("proof-link").href=proofUrl(r);$("proof-link").hidden=false;
 }
-function row(id,values,current=false){const tr=document.createElement("tr");if(current)tr.className="current";for(let v of values){let td=document.createElement("td");td.textContent=v??"—";tr.append(td)}$(id).append(tr)}
+function row(id,values,current=false){const tr=document.createElement("tr");if(current)tr.className="current";for(let v of values){let td=document.createElement("td");if(v instanceof Node)td.append(v);else td.textContent=v??"—";tr.append(td)}$(id).append(tr)}
 function stats(id,values){$(id).replaceChildren();for(const [label,value,detail] of values){let d=document.createElement("div"),s=document.createElement("span"),b=document.createElement("b"),small=document.createElement("small");s.textContent=label;b.textContent=value;small.textContent=detail||"";d.append(s,b,small);$(id).append(d)}}
 function renderHistorical(h){
  const m=h.metrics,s=m.thresholds["0.65"];
@@ -59,10 +86,10 @@ function renderHistorical(h){
 const label=s=>({limited:"Limited range",large:"Large range",no_signal:"No decision",unavailable:"Unavailable"}[s]||"—");
 let history=[],page=0;
 function renderLive(rows){
- history=rows.slice().sort((a,b)=>b.date.localeCompare(a.date));let complete=rows.filter(r=>r.actual===0||r.actual===1);let issued=complete.filter(r=>["limited","large"].includes(r.signal));let correct=issued.filter(r=>(r.signal==="large"?1:0)===r.actual);let pending=rows.filter(r=>r.actual==null).length;
- stats("live-stats",[["Evaluated sessions",count(complete.length)],["Accuracy",issued.length?pct(correct.length/issued.length):"—",count(correct.length)+" / "+count(issued.length)],["Coverage",complete.length?pct(issued.length/complete.length):"—"],["Pending",count(pending)]]);
+ history=rows.slice().sort((a,b)=>b.date.localeCompare(a.date));let complete=rows.filter(r=>r.actual===0||r.actual===1);let probabilities=complete.filter(validRow);let issued=probabilities.filter(r=>["limited","large"].includes(r.signal));let correct=issued.filter(r=>(r.signal==="large"?1:0)===r.actual);let pending=rows.filter(r=>r.actual==null).length;
+ stats("live-stats",[["Evaluated sessions",count(complete.length)],["Accuracy",issued.length?pct(correct.length/issued.length):"—",count(correct.length)+" / "+count(issued.length)],["Coverage",complete.length?pct(issued.length/complete.length):"—"],["Pending",count(pending)],["Brier score",probabilities.length?dec(probabilities.reduce((s,r)=>s+(r.probability-r.actual)**2,0)/probabilities.length):"—",count(probabilities.length)+" evaluated probabilities"]]);
  $("live-note").textContent=complete.length?"Small live samples do not establish reliability. All completed sessions since tracking began count towards coverage.":"No completed live forecasts yet. Historical research is not live performance.";renderPage()
 }
-function renderPage(){const size=15;let pages=Math.max(1,Math.ceil(history.length/size));page=Math.max(0,Math.min(page,pages-1));$("live-table").replaceChildren();for(const r of history.slice(page*size,(page+1)*size)){let decision=["limited","large"].includes(r.signal);let actual=r.actual==null?"Pending":r.actual?"Large range":"Limited range";let result=r.actual==null?"Pending":decision?((r.signal==="large"?1:0)===r.actual?"Correct":"Incorrect"):"Not scored";row("live-table",[niceDate(r.date),pct(r.probability),label(r.signal),actual,result])}if(!history.length)row("live-table",["No live records","—","—","—","—"]);$("page-info").textContent=(page+1)+" / "+pages;$("prev").disabled=page===0;$("next").disabled=page>=pages-1}
+function renderPage(){const size=15;let pages=Math.max(1,Math.ceil(history.length/size));page=Math.max(0,Math.min(page,pages-1));$("live-table").replaceChildren();for(const r of history.slice(page*size,(page+1)*size)){let decision=validRow(r)&&["limited","large"].includes(r.signal);let actual=r.actual==null?"Pending":r.actual?"Large range":"Limited range";let result=r.actual==null?"Pending":decision?((r.signal==="large"?1:0)===r.actual?"Correct":"Incorrect"):"Not scored";let proof="—";if(validRow(r)){proof=document.createElement("a");proof.href=proofUrl(r);proof.textContent=localTime(new Date(r.published_at));proof.target="_blank";proof.rel="noopener noreferrer";proof.className="proof-link"}row("live-table",[niceDate(r.date),pct(r.probability),label(r.signal),actual,result,proof])}if(!history.length)row("live-table",["No live records","—","—","—","—","—"]);$("page-info").textContent=(page+1)+" / "+pages;$("prev").disabled=page===0;$("next").disabled=page>=pages-1}
 $("prev").addEventListener("click",()=>{page--;renderPage()});$("next").addEventListener("click",()=>{page++;renderPage()});
-fetch("data/pulse.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Data unavailable");return r.json()}).then(d=>{if(d.schema_version!==2||d.version!==VERSION||d.historical.version!==VERSION||!Array.isArray(d.history))throw Error("Wrong data version");renderHistorical(d.historical);renderLive(d.history);renderToday(d)}).catch(()=>{$("test-period").textContent="Historical report unavailable."; $("forecast-description").textContent="Forecast data could not be loaded. No current forecast is shown.";renderLive([])});
+fetch("data/pulse.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Data unavailable");return r.json()}).then(d=>{if(d.schema_version!==2||d.version!==VERSION||d.historical.version!==VERSION||!Array.isArray(d.history))throw Error("Wrong data version");renderHistorical(d.historical);renderLive(d.history);renderToday(d)}).catch(()=>{$("test-period").textContent="Historical report unavailable."; if(!marketClosed(ymd(new Date()))) $("forecast-description").textContent="Forecast data could not be loaded. No current forecast is shown.";renderLive([])});
