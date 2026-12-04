@@ -27,3 +27,7 @@ Forecast records are dated and linked to their original GitHub commits. Historic
 This project explores how rigorous statistical modelling can make uncertain market conditions easier to understand, without hiding the uncertainty.
 
 Personal research experiment. Not investment advice.
+
+## VIX and the AEX
+
+Read the evidence-based comparison of VIX, the historical VAEX and AEX Market Pulse: [Nederlands](https://jwblank.github.io/aex-market-dynamics-site/vix.html) · [English](https://jwblank.github.io/aex-market-dynamics-site/vix-en.html).
