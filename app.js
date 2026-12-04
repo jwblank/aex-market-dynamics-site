@@ -58,18 +58,11 @@ function renderContext(h,r){
  const base=h.event_rate,p=r.probability,s=contextDistribution;
  if(r.signal==="no_signal"||!Number.isFinite(p)||p<0||p>1||h.available!==s.n||h.test_start!=="2022-01-28"||h.test_end!=="2026-12-01")return;
  $("context-today").textContent=pct(p);$("context-mean").textContent=pct(s.mean);$("context-median").textContent=pct(s.median);$("context-mode").textContent=pct(s.mode);
- const svg=$("context-chart"),ns="http://www.w3.org/2000/svg",add=(tag,attrs,txt)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt!==undefined)e.textContent=txt;svg.append(e);return e;};
- svg.replaceChildren();const x=v=>18+324*v,y=v=>138-112*v/Math.max(...s.curve);
- const line=s.curve.map((v,i)=>(i?"L":"M")+x(i/(s.curve.length-1)).toFixed(2)+" "+y(v).toFixed(2)).join(" ");
- add("path",{d:line+" L342 138 L18 138 Z",fill:"#e5edf5"});
- add("path",{d:line,fill:"none",stroke:"#829ab1","stroke-width":"1.8","stroke-linejoin":"round"});
- add("line",{x1:18,x2:342,y1:138,y2:138,stroke:"#a1adb9"});
- for(let i=0;i<=5;i++){const a=x(i/5);add("line",{x1:a,x2:a,y1:138,y2:143,stroke:"#a1adb9"});add("text",{x:a,y:156,"text-anchor":"middle",fill:"#586a7d","font-size":"10"},(i*20)+"%");}
- const marks=[{v:s.mean,c:"#586a7d",dash:"5 3"},{v:s.median,c:"#788c9e",dash:"2 3"},{v:s.mode,c:"#a0a9b4",dash:"1 3"},{v:p,c:r.signal==="large"?"#c55e16":"#286397",dash:""}];
- for(const m of marks){const at=x(m.v);add("line",{x1:at,x2:at,y1:18,y2:138,stroke:m.c,"stroke-width":m.dash?1.5:2.5,"stroke-dasharray":m.dash});}
- add("circle",{cx:x(p),cy:138,r:4,fill:marks[3].c,stroke:"white","stroke-width":1});
- svg.setAttribute("aria-label","Historical probability density. Today "+pct(p)+", mean "+pct(s.mean)+", median "+pct(s.median)+", estimated mode "+pct(s.mode)+".");
- const i=Math.round(p*1000),higher=Math.round((1-s.cdf[i])*100);
+ const at=18+324*p,color=r.signal==="large"?"#c55e16":"#286397";
+ $("context-marker").setAttribute("x1",at);$("context-marker").setAttribute("x2",at);$("context-marker").setAttribute("stroke",color);
+ $("context-dot").setAttribute("cx",at);$("context-dot").setAttribute("fill",color);
+ $("context-chart").setAttribute("aria-label","Historical probability density. Today "+pct(p)+", mean "+pct(s.mean)+", median "+pct(s.median)+", estimated mode "+pct(s.mode)+".");
+ const higher=Math.round((1-s.cdf[Math.round(p*1000)])*100);
  $("context-summary").textContent="Today’s estimated probability is lower than on approximately "+higher+"% of historical forecasts.";
  $("context-period").textContent="Historical reference: "+count(s.n)+" forecasts · "+niceDate(h.test_start)+" – "+niceDate(h.test_end)+". Smoothed distribution.";
  $("context-frequency").textContent=Number.isFinite(base)?"Observed Large Range frequency in the same sample: "+pct(base)+".":"";
@@ -84,7 +77,6 @@ function renderToday(d){
  if(!validRow(r)||r.date!==ymd(new Date())||marketClosed(r.date))return;
  let p=r.probability;
  drawGauge(p,r.signal!=="no_signal");
- renderContext(d.historical,r);
  $("forecast-title").textContent=r.signal==="limited"?"Limited Range expected":r.signal==="large"?"Large Range expected":"No decision today";
  $("forecast-title").className=r.signal==="limited"?"limited-range":r.signal==="large"?"large-range":"";
  $("probability").hidden=r.signal==="no_signal";$("probability").textContent=pct(p);
@@ -92,6 +84,7 @@ function renderToday(d){
  $("published").hidden=false;$("published").textContent="Recorded before market open · "+localTime(new Date(r.published_at))+" · "+niceDate(r.date);
  $("computed").hidden=false;$("computed").textContent="Calculated "+localTime(new Date(r.calculated_at))+" · Model "+VERSION;
  $("proof-link").href=proofUrl(r);$("proof-link").hidden=false;
+ try{renderContext(d.historical,r)}catch(error){console.error("Historical context rendering failed",error);const panel=$("historical-context");if(panel)panel.hidden=true;}
 }
 function row(id,values,current=false){const tr=document.createElement("tr");if(current)tr.className="current";for(let v of values){let td=document.createElement("td");if(v instanceof Node)td.append(v);else td.textContent=v??"—";tr.append(td)}$(id).append(tr)}
 function stats(id,values){$(id).replaceChildren();for(const [label,value,detail] of values){let d=document.createElement("div"),s=document.createElement("span"),b=document.createElement("b"),small=document.createElement("small");s.textContent=label;b.textContent=value;small.textContent=detail||"";d.append(s,b,small);$(id).append(d)}}
@@ -123,4 +116,11 @@ function renderLive(rows){
 }
 function renderPage(){const size=15;let pages=Math.max(1,Math.ceil(history.length/size));page=Math.max(0,Math.min(page,pages-1));$("live-table").replaceChildren();for(const r of history.slice(page*size,(page+1)*size)){let decision=validRow(r)&&["limited","large"].includes(r.signal);let actual=r.actual==null?"Pending":r.actual?"Large Range":"Limited Range";let result=r.actual==null?"Pending":decision?((r.signal==="large"?1:0)===r.actual?"Correct":"Incorrect"):"Not scored";let proof="—";if(validRow(r)){proof=document.createElement("a");proof.href=proofUrl(r);proof.textContent=localTime(new Date(r.published_at));proof.target="_blank";proof.rel="noopener noreferrer";proof.className="proof-link"}row("live-table",[niceDate(r.date),pct(r.probability),label(r.signal),actual,result,proof])}if(!history.length)row("live-table",["No live records","—","—","—","—","—"]);$("page-info").textContent=(page+1)+" / "+pages;$("prev").disabled=page===0;$("next").disabled=page>=pages-1}
 $("prev").addEventListener("click",()=>{page--;renderPage()});$("next").addEventListener("click",()=>{page++;renderPage()});
-fetch("data/pulse.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Data unavailable");return r.json()}).then(d=>{if(d.schema_version!==2||d.version!==VERSION||d.historical.version!==VERSION||!Array.isArray(d.history))throw Error("Wrong data version");renderHistorical(d.historical);renderLive(d.history);renderToday(d)}).catch(()=>{$("test-period").textContent="Historical report unavailable."; if(!marketClosed(ymd(new Date()))) $("forecast-description").textContent="Forecast data could not be loaded. No current forecast is shown.";renderLive([])});
+function loadError(error){console.error("Forecast data unavailable",error);$("test-period").textContent="Historical report unavailable.";if(!marketClosed(ymd(new Date()))) $("forecast-description").textContent="Forecast data could not be loaded. No current forecast is shown.";drawGauge(null,false);renderLive([]);}
+function renderDashboard(d){
+ if(!d||d.schema_version!==2||d.version!==VERSION||d.historical?.version!==VERSION||!Array.isArray(d.history)){loadError(Error("Wrong data version"));return;}
+ try{renderToday(d)}catch(error){console.error("Today rendering failed",error);}
+ try{renderHistorical(d.historical)}catch(error){console.error("Historical report rendering failed",error);}
+ try{renderLive(d.history)}catch(error){console.error("Live report rendering failed",error);}
+}
+fetch("data/pulse.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Data unavailable");return r.json()}).then(renderDashboard,loadError);
