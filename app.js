@@ -52,6 +52,18 @@ function validRow(r){
 }
 const proofUrl=r=>"https://github.com/jwblank/aex-market-dynamics-site/blob/"+r.commit_sha+"/data/forecasts/"+r.date+".json";
 const localTime=d=>new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Amsterdam",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZoneName:"short"}).format(d);
+function renderContext(h,r){
+ const panel=$("historical-context");if(!panel)return;panel.hidden=true;
+ const base=h.event_rate,p=r.probability;
+ if(r.signal==="no_signal"||!Number.isFinite(base)||base<=0||base>=1)return;
+ $("context-today").textContent=pct(p);$("context-base").textContent=pct(base);
+ $("context-today-bar").style.width=(100*p)+"%";$("context-today-bar").className="context-fill "+(r.signal==="large"?"context-large":"context-limited");
+ $("context-base-bar").style.width=(100*base)+"%";
+ const relative=Math.round(100*Math.abs(p/base-1));
+ $("context-summary").textContent=relative===0?"Today’s estimated probability is close to the historical frequency.":"Today’s estimated probability is about "+relative+"% "+(p<base?"lower":"higher")+" than the historical frequency.";
+ $("context-period").textContent="Historical reference: "+count(h.available)+" sessions with complete inputs · "+niceDate(h.test_start)+" – "+niceDate(h.test_end)+". Not a rolling average.";
+ panel.hidden=false;
+}
 function renderToday(d){
  const s=d.historical.metrics.thresholds["0.65"];
  $("today-accuracy").textContent=pct(s.precision);$("today-coverage").textContent=pct(s.coverage);
@@ -61,6 +73,7 @@ function renderToday(d){
  if(!validRow(r)||r.date!==ymd(new Date())||marketClosed(r.date))return;
  let p=r.probability;
  drawGauge(p,r.signal!=="no_signal");
+ renderContext(d.historical,r);
  $("forecast-title").textContent=r.signal==="limited"?"Limited Range expected":r.signal==="large"?"Large Range expected":"No decision today";
  $("forecast-title").className=r.signal==="limited"?"limited-range":r.signal==="large"?"large-range":"";
  $("probability").hidden=r.signal==="no_signal";$("probability").textContent=pct(p);
@@ -79,11 +92,16 @@ function renderHistorical(h){
  for(const [t,q] of Object.entries(m.thresholds).sort((a,b)=>Number(a[0])-Number(b[0])))row("threshold-table",[pct(Number(t)),pct(q.precision),pct(q.coverage),count(q.correct)+" / "+count(q.n),count(q.high.n)],Number(t)===CUT);
  for(const q of m.probability_bands)row("calibration-table",[Math.round(q.lo*100)+"–"+Math.round((q.lo+.1)*100)+"%",pct(q.mean_p),pct(q.observed),count(q.n)]);
  row("benchmark-table",["Market Pulse Ensemble (current dashboard model)",dec(m.brier),m.auc.toFixed(3),"—"],true);
- const labels={combined:"Combined Volatility Model (custom-built)",VIX:"VIX",HAR:"HAR",ATR14:"ATR (14 days)",GARCH:"GARCH",rolling_frequency:"Rolling historical frequency"};
- for(const [k,v] of Object.entries(h.benchmarks).sort((a,b)=>a[1].brier-b[1].brier)){const improvement=1-m.brier/v.brier;row("benchmark-table",[labels[k]||k,dec(v.brier),v.auc.toFixed(3),Number.isFinite(improvement)?(improvement>0?"+":"")+pct(improvement):"—"]);}
- const better=Object.values(h.benchmarks).every(v=>m.brier<v.brier);
- const includesZero=h.gain_ci[0]<=0&&h.gain_ci[1]>=0;
- $("benchmark-note").textContent=(better?"Market Pulse outperformed all tested benchmarks on Brier score in historical research. ":"Market Pulse is compared with established benchmarks in historical research. ")+(includesZero?"However, the improvement over the custom-built Combined Volatility Model is not statistically significant. ":"The paired interval for improvement over the custom-built Combined Volatility Model excludes zero. ")+"The 95% confidence interval for the absolute Brier score improvement is "+dec(h.gain_ci[0])+" to "+dec(h.gain_ci[1])+". Large-range days occurred in "+pct(h.event_rate)+" of available test sessions.";
+ const labels={VIX:"VIX-based model",HAR:"HAR-based model",ATR14:"ATR (14 days)-based model",GARCH:"GARCH-based model",rolling_frequency:"Rolling historical frequency"};
+ for(const [k,v] of Object.entries(h.benchmarks).filter(([k])=>k!=="combined").sort((a,b)=>a[1].brier-b[1].brier)){const improvement=1-m.brier/v.brier;row("benchmark-table",[labels[k]||k,dec(v.brier),v.auc.toFixed(3),Number.isFinite(improvement)?(improvement>0?"+":"")+pct(improvement):"—"]);}
+ const conventional=Object.entries(h.benchmarks).filter(([k])=>k!=="combined").map(([,v])=>v);
+ const better=conventional.length>0&&conventional.every(v=>m.brier<v.brier);
+ $("benchmark-note").textContent=(better?"Market Pulse achieved a lower Brier score than each conventional benchmark shown in this historical sample. ":"Market Pulse is compared with conventional benchmarks on the same historical sample. ")+"These are historical point estimates, not proof of statistically significant superiority over every benchmark or better investment outcomes. Large-range days occurred in "+pct(h.event_rate)+" of available test sessions.";
+ const visitor=$("visitor-benchmark");if(visitor&&better){visitor.textContent="In historical testing, Market Pulse achieved a lower probability error (Brier score) than each of the conventional reference models shown on Performance. This supports its value as a daily probability forecast, not a guarantee of better trading results.";visitor.hidden=false;}
+ const c=h.benchmarks.combined;
+ if(c&&$("combined-reference")){$("combined-reference").textContent="Historical comparison on the same "+count(h.available)+" sessions: Market Pulse Ensemble — Brier score "+dec(m.brier)+", AUC "+m.auc.toFixed(3)+"; Combined Volatility Model — Brier score "+dec(c.brier)+", AUC "+c.auc.toFixed(3)+". Relative Brier score improvement: "+pct(1-m.brier/c.brier)+".";
+ if(Array.isArray(h.gain_ci)&&h.gain_ci.length===2){const includesZero=h.gain_ci[0]<=0&&h.gain_ci[1]>=0;$("combined-uncertainty").textContent="Paired 95% confidence interval for the absolute Brier score improvement: "+dec(h.gain_ci[0])+" to "+dec(h.gain_ci[1])+". "+(includesZero?"The interval includes zero: superiority over this custom reference has not been established.":"The interval excludes zero in this retrospective sample.");}}
+
 }
 const label=s=>({limited:"Limited Range",large:"Large Range",no_signal:"No decision",unavailable:"Unavailable"}[s]||"—");
 let history=[],page=0;
