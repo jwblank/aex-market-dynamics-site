@@ -645,16 +645,24 @@
       "commit_sha": "2409082ecc3224187e892041ddb4ab3144b23516",
       "actual": 0,
       "actual_range": 0.007105860809342866
+    },
+    {
+      "date": "2026-12-24",
+      "probability": 0.1077665397466263,
+      "signal": "limited",
+      "calculated_at": "2026-12-24T07:11:37+01:00",
+      "published_at": "2026-12-24T07:11:37+01:00",
+      "commit_sha": "ed08bbdfcd67a0bd4ba1ab1892eaa63ea238c8e8",
+      "actual": null
     }
   ],
   "daily": {
-    "date": "2026-12-23",
-    "probability": 0.15262355362507848,
+    "date": "2026-12-24",
+    "probability": 0.1077665397466263,
     "signal": "limited",
-    "calculated_at": "2026-12-23T08:20:31+01:00",
-    "published_at": "2026-12-23T08:20:31+01:00",
-    "commit_sha": "2409082ecc3224187e892041ddb4ab3144b23516",
-    "actual": 0,
-    "actual_range": 0.007105860809342866
+    "calculated_at": "2026-12-24T07:11:37+01:00",
+    "published_at": "2026-12-24T07:11:37+01:00",
+    "commit_sha": "ed08bbdfcd67a0bd4ba1ab1892eaa63ea238c8e8",
+    "actual": null
   }
 }
