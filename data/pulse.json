@@ -663,7 +663,8 @@
       "calculated_at": "2026-12-28T07:11:31+01:00",
       "published_at": "2026-12-28T07:11:31+01:00",
       "commit_sha": "76f607652b15702e13ff30df7c7f4d25649319bd",
-      "actual": null
+      "actual": 0,
+      "actual_range": 0.009543694720637133
     }
   ],
   "daily": {
@@ -673,6 +674,7 @@
     "calculated_at": "2026-12-28T07:11:31+01:00",
     "published_at": "2026-12-28T07:11:31+01:00",
     "commit_sha": "76f607652b15702e13ff30df7c7f4d25649319bd",
-    "actual": null
+    "actual": 0,
+    "actual_range": 0.009543694720637133
   }
 }
